@@ -1,0 +1,180 @@
+$targetname = "BriskBrowser"
+
+$src_parent = "Src"
+$src_child_dirs = @("App", "Engine", "HTML", "Platform", "Utils", "UI")
+
+$inter_parent = "Inter"
+$build_parent = "Build"
+
+
+$include_dir_default = "Include"
+# $include_libs = "Libs"
+# $lib_dir = "Libs"
+
+$c_flags = "-Wall", "-Wextra", "-std=c++23"
+# $linker_flags = "-s"
+$linker_flags = $null
+# # $perf_flags = "-O2"
+$perf_flags = $null
+
+
+
+# ---- Script ----
+
+function setup_inter_dirs {
+    param($dir, $sub_dirs)
+    if (!(Test-Path $dir)) {
+        New-Item -ItemType Directory $dir
+    }
+    foreach ($subdir in $sub_dirs) {
+        if (!(Test-Path "$dir/$subdir")) {
+            New-Item -ItemType Directory "$dir/$subdir"
+        }
+    }
+}
+
+function clear-inter {
+    param ($dest)
+
+    Remove-Item -Recurse -Force $dest/*.o
+    Remove-Item -Force $dest/$*.exe
+}
+
+
+function compile_dir {
+    param($src_dir, $include_dir, $obj_dir)
+
+    $src_files = @()
+
+    Get-ChildItem -Recurse -Path $src_dir -Filter "*.cpp" | ForEach-Object {
+        $src_files += $_.FullName
+    }
+    
+    Write-Host "Compiling '$src_dir'"
+    if ($src_files.Count -lt 1) {
+        Write-Host "  No source file found..."
+        return $true;
+    }
+
+    $is_compiled = $true
+
+    foreach ($file in $src_files) {    
+        $relative_path = $file.Replace((Get-Location).Path + "\", "")       # for Logging
+        $base_name = [System.IO.Path]::GetFileNameWithoutExtension($file)   # for saving obj file 
+        $obj_file = "$obj_dir/${base_name}.o"
+
+        Write-Host "  $relative_path"
+
+        g++ $c_flags $perf_flags -I $include_dir_default -o $obj_file -c $file
+
+        $check = $?
+        if (! $check) {
+            $is_compiled = $false
+        }
+    }
+
+    return $is_compiled;
+}
+
+function link_app {
+    Write-Host "`n-- Linking --"
+    New-Item -ItemType Directory buildtmp
+
+    foreach ($dir in $src_child_dirs) {
+        Copy-Item "$inter_parent/$dir/*" ./buildtmp
+    }
+
+    # # g++ $intermediate_dir/*.o -o "$targetname.exe" -L $lib_dir $linker_flags
+    # g++ $obj_dir/*.o $linking_flags -o $out_path
+    g++ ./buildtmp/*.o -o $build_parent/"$targetname.exe" $linker_flags
+    $out = $?
+    
+    if (! $out) {
+        Write-Error "Couldn't LINK..."
+    }
+    
+    Remove-Item -Recurse buildtmp
+    return $out;    
+}
+
+
+function build_dir {
+    param($dir)
+    Write-Host "-- Building '$dir' --";
+
+    clear-inter -dest "$inter_parent/$dir"
+    
+    $compile_status = compile_dir -src_dir "$src_parent/$dir" -obj_dir "$inter_parent/$dir"
+
+    if (!$compile_status) {
+        return $false;
+    }
+
+    return link_app;
+}
+
+function build-all {
+    Write-Host "-- Building ALL --";
+
+    $out = $true;
+    foreach ($dir in $src_child_dirs) {
+        Write-Host "`n$dir"
+        clear-inter -dest "$inter_parent/$dir"
+        $tmp_res = compile_dir -src_dir "$src_parent/$dir" -obj_dir "$inter_parent/$dir"
+        if (!$tmp_res) {
+            $out = $false
+        }
+    }
+
+    if (!$out) {
+        return $false;
+    }
+    return link_app;
+}
+
+# TODO: To be implemented
+function build-change {
+    Write-Output "-- Building changed --`nTo be impl.";
+    return $false;
+}
+
+
+# ---- FLOW ----
+setup_inter_dirs -dir $inter_parent -sub_dirs $src_child_dirs
+
+if ($args.Count -lt 1) {
+    Write-Error "No target provided to build, Exiting..."
+    Write-Output "  Targets are:  all, change, run, $src_child_dirs"
+    exit 1
+}
+
+$buildTarget = $args[0]
+$buildStatus = $true
+
+if ($buildTarget -cin $src_child_dirs) {
+    $buildStatus = (build_dir -dir $buildTarget)
+}
+elseif ($buildTarget -eq "all") {
+    $buildStatus = build-all
+}
+elseif ($buildTarget -eq "change") {
+    $buildStatus = build-change
+}
+elseif ($buildTarget -eq "run") {
+    $buildStatus = $true
+}
+else {
+    Write-Error "'$buildTarget' is not a valid target name, Exiting..."; exit 1 
+}
+
+
+if (!$buildStatus) {
+    Write-Error "Failed build for '$buildTarget', Exiting..."; exit 1;
+}
+else {
+    Write-Output "Build Success"
+    Write-Output "------------------------"
+    Remove-Item -Force "./$targetname.exe"
+    Copy-Item "$build_parent/$targetname.exe" "./"
+    & ./$targetname ./index.html
+}
