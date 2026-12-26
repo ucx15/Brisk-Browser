@@ -19,6 +19,9 @@ private:
     SDL_Renderer *SDLRenderer;
     SDL_Texture *SDLTexture;
 
+    int width;
+    int height;
+
     void setup();
     void destroy();
 

@@ -8,19 +8,14 @@ using namespace std::chrono;
 Renderer::Renderer() {
     isRunning = true;
     deltaTime = 0.0f;
+    width = 800;
+    height = 600;
+
     this->setup();
 }
 
 Renderer::~Renderer() {
     this->destroy();
-}
-
-void Renderer::handleEvents() {
-    while (SDL_PollEvent(&SDLEvent)) {
-        if (SDLEvent.type == SDL_EVENT_QUIT) {
-            isRunning = false;
-        }
-    }
 }
 
 void Renderer::setup() {
@@ -30,7 +25,7 @@ void Renderer::setup() {
         exit(EXIT_FAILURE);
     }
 
-    SDLWindow = SDL_CreateWindow("Brisk", 800, 600, 0);
+    SDLWindow = SDL_CreateWindow("Brisk", width, height, SDL_WINDOW_RESIZABLE);
     if (!SDLWindow) {
         SDL_Log("SDL_CreateWindow creation failed: %s", SDL_GetError());
         exit(EXIT_FAILURE);
@@ -45,7 +40,7 @@ void Renderer::setup() {
     SDLTexture = SDL_CreateTexture(
         SDLRenderer,
         SDL_PIXELFORMAT_RGBA8888, SDL_TEXTUREACCESS_STREAMING,
-        800, 600);
+        width, height);
 
     if (!SDLTexture) {
         SDL_Log("SDL_CreateTexture failed: %s", SDL_GetError());
@@ -60,6 +55,23 @@ void Renderer::destroy() {
     SDL_Quit();
 }
 
+void Renderer::handleEvents() {
+    while (SDL_PollEvent(&SDLEvent)) {
+
+        switch (SDLEvent.type) {
+        case SDL_EVENT_QUIT:
+            isRunning = false;
+            break;
+
+        case SDL_EVENT_WINDOW_RESIZED:
+            width = SDLEvent.window.data1;
+            height = SDLEvent.window.data2;
+            break;
+        }
+    }
+}
+
+
 void Renderer::frame() {
     auto t_delta1 = high_resolution_clock::now();
     while (isRunning) {
@@ -67,10 +79,26 @@ void Renderer::frame() {
         auto t_delta2 = high_resolution_clock::now();
         deltaTime = duration_cast<microseconds>(t_delta2 - t_delta1).count() / 1E6F;
         t_delta1 = high_resolution_clock::now();
-        
+
         // Event Handling
         this->handleEvents();
 
+        // Clear screen with black
+        SDL_SetRenderDrawColor(SDLRenderer, 0, 0, 0, 255);
+        SDL_RenderClear(SDLRenderer);
+
+        // Draw a blue rectangle
+        SDL_FRect rect = {
+            (width - 200.0f) / 2.0f,
+            (height - 150.0f) / 2.0f,
+            200.0f,
+            150.0f};
+    
+        SDL_SetRenderDrawColor(SDLRenderer, 0, 0, 255, 255);
+        SDL_RenderFillRect(SDLRenderer, &rect);
+
+        // Display the frame
+        SDL_RenderPresent(SDLRenderer);
         // std::cout << "dt: " << deltaTime << '\n';
     }
 }
