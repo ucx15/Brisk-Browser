@@ -11,15 +11,9 @@
 bool parseHTML(const char* html, uint64_t length) {
     // return tokenize(html, length);
     std::vector<Token> tokens = tokenize(html, length);
-    // auto DOM = buildDOM(tokens);
+    auto DOM = buildDOM(tokens);
     
-    test();
-    return true;
-
-    // OUTPUT
-    for (const auto& token : tokens) {
-        std::cout << "TOKEN: " << token.data << "  " << (token.type == TokenType::TEXT? "Text" : "Tag") << '\n';
-    }
+    // test();
     return true;
 }
 

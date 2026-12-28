@@ -8,7 +8,7 @@ class Tree {
 
 public:
     Node<T> *root;
-    
+
     // ctors and dtors
     
     Tree();
@@ -19,5 +19,8 @@ public:
     // inorder traversal
     void traverse();
 };
+
+template <typename T>
+void inOrderTraversal(const Node<T> *root);
 
 #include "./tree.tpp"

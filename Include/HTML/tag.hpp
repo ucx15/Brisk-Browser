@@ -5,10 +5,7 @@
 
 #include "Common/node.hpp"
 
-
 #define AttributeArray std::unordered_map<std::string, std::string>
-
-
 
 enum TAGNAME {
     HTML,
@@ -19,17 +16,25 @@ enum TAGNAME {
     H4,
     H5,
     H6,
-    P
+    P,
+    BR,
+    IMG,
+    HR,
+    INPUT,
+    META,
+    DOCTYPE
 };
 
+const char * TAGNAMEtoStr(TAGNAME tag);
 
-class TagNode : public Node<TAGNAME> {
+class TagElement : public Node<TAGNAME> {
 public:
     AttributeArray attributes;
-    bool selfClosing;
 
     // Ctors
-    TagNode(TAGNAME name);
-    TagNode(TAGNAME name, AttributeArray attributes);
-    TagNode(TAGNAME name, AttributeArray attributes, bool selfClosing);
+    TagElement(TAGNAME name);
+    TagElement(TAGNAME name, AttributeArray attributes);
+
+    bool isSelfClosing();
+    const char* toStr();
 };

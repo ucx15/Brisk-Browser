@@ -5,6 +5,6 @@
 #include "HTML/tokenizer.hpp"
 
 
-Tree<TagNode> buildDOM(std::vector<Token> tokens);
+Tree<TagElement> buildDOM(std::vector<Token> tokens);
 
 void test();
