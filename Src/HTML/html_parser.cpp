@@ -9,11 +9,7 @@
 
 
 bool parseHTML(const char* html, uint64_t length) {
-    // return tokenize(html, length);
     std::vector<Token> tokens = tokenize(html, length);
-    auto DOM = buildDOM(tokens);
-    
-    // test();
     return true;
 }
 

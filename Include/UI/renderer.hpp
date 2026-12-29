@@ -1,6 +1,8 @@
 #pragma once
 
 #include "SDL3/SDL.h"
+#include "HTML/tree_builder.hpp"
+
 
 void handleEvents();
 void setup_renderer();
@@ -29,5 +31,5 @@ private:
     void frame();
 
 public:
-    void runPipeline();
+    void runPipeline(Tree<TagElement>);
 };

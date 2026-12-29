@@ -103,7 +103,8 @@ void Renderer::frame() {
     }
 }
 
-void Renderer::runPipeline() {
+void Renderer::runPipeline(Tree<TagElement> DOM) {
+    
     // this->setup();
     this->frame();
     // this->destroy();
