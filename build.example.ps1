@@ -8,12 +8,12 @@ $build_parent = "Build"
 
 
 $include_dir_default = "Include"
-# $include_libs = "Libs"
-# $lib_dir = "Libs"
+$include_libs = "Libs/SDL3/include"
+$lib_dir = "Libs/SDL3/lib"
 
 $c_flags = "-Wall", "-Wextra", "-std=c++23"
-# $linker_flags = "-s"
-$linker_flags = $null
+$linker_flags = "-lSDL3"
+# $linker_flags = $null
 # # $perf_flags = "-O2"
 $perf_flags = $null
 
@@ -42,8 +42,7 @@ function clear-inter {
 
 
 function compile_dir {
-    param($src_dir, $include_dir, $obj_dir)
-
+    param($src_dir, $include_dir, $obj_dir, $build_change=$false)
     $src_files = @()
 
     Get-ChildItem -Recurse -Path $src_dir -Filter "*.cpp" | ForEach-Object {
@@ -63,11 +62,34 @@ function compile_dir {
         $base_name = [System.IO.Path]::GetFileNameWithoutExtension($file)   # for saving obj file 
         $obj_file = "$obj_dir/${base_name}.o"
 
-        Write-Host "  $relative_path"
+        # Check if needs to be recompiled
+        $modifyCondition = $true
 
-        g++ $c_flags $perf_flags -I $include_dir_default -o $obj_file -c $file
+        if (($build_change -eq $true) -and (Test-Path $obj_file) ) {
+            
+            $targetModifiedDate = (Get-Item $obj_file).LastWriteTime
+            $sourceModifiedDate = (Get-Item $file).LastWriteTime
 
-        $check = $?
+            $modifyCondition = $sourceModifiedDate -gt $targetModifiedDate
+
+            # Check corresponding header file if it exists
+            $header_file = $file.Replace(".cpp", ".hpp")
+            if (Test-Path $header_file) {
+                $headerModifiedDate = (Get-Item $header_file).LastWriteTime
+                $modifyCondition = $modifyCondition -or ($headerModifiedDate -gt $targetModifiedDate)
+            }
+        }
+
+
+        $check = $true
+        if ($modifyCondition -eq $true) {
+            Write-Host "  $relative_path"
+            # Remove-Item -Force $obj_file
+
+            g++ $c_flags $perf_flags -I $include_dir_default -I $include_libs -o $obj_file -c $file
+            $check = $?
+        }
+
         if (! $check) {
             $is_compiled = $false
         }
@@ -78,22 +100,20 @@ function compile_dir {
 
 function link_app {
     Write-Host "`n-- Linking --"
-    New-Item -ItemType Directory buildtmp
 
-    foreach ($dir in $src_child_dirs) {
-        Copy-Item "$inter_parent/$dir/*" ./buildtmp
+    $object_files = @(Get-ChildItem -Path $inter_parent -Recurse -Filter "*.o" | ForEach-Object { $_.FullName })
+    if ($object_files.Count -lt 1) {
+        Write-Error "No object files found to link."
+        return $false
     }
 
-    # # g++ $intermediate_dir/*.o -o "$targetname.exe" -L $lib_dir $linker_flags
-    # g++ $obj_dir/*.o $linking_flags -o $out_path
-    g++ ./buildtmp/*.o -o $build_parent/"$targetname.exe" $linker_flags
+    g++ $object_files -o $build_parent/"$targetname.exe" -L $lib_dir $linker_flags
     $out = $?
     
     if (! $out) {
         Write-Error "Couldn't LINK..."
     }
-    
-    Remove-Item -Recurse buildtmp
+
     return $out;    
 }
 
@@ -102,8 +122,6 @@ function build_dir {
     param($dir)
     Write-Host "-- Building '$dir' --";
 
-    clear-inter -dest "$inter_parent/$dir"
-    
     $compile_status = compile_dir -src_dir "$src_parent/$dir" -obj_dir "$inter_parent/$dir"
 
     if (!$compile_status) {
@@ -119,7 +137,6 @@ function build-all {
     $out = $true;
     foreach ($dir in $src_child_dirs) {
         Write-Host "`n$dir"
-        clear-inter -dest "$inter_parent/$dir"
         $tmp_res = compile_dir -src_dir "$src_parent/$dir" -obj_dir "$inter_parent/$dir"
         if (!$tmp_res) {
             $out = $false
@@ -134,8 +151,23 @@ function build-all {
 
 # TODO: To be implemented
 function build-change {
-    Write-Output "-- Building changed --`nTo be impl.";
-    return $false;
+    Write-Host "-- Building changed --";
+
+    $out = $true;
+    foreach ($dir in $src_child_dirs) {
+        Write-Host "`n$dir"
+        $tmp_res = compile_dir -src_dir "$src_parent/$dir" -obj_dir "$inter_parent/$dir" -build_change $true
+        
+        if (!$tmp_res) {
+            $out = $false
+        }
+    }
+
+    if ($out -eq $false) {
+        return $false;
+    }
+    return link_app
+
 }
 
 
@@ -168,7 +200,7 @@ else {
 }
 
 
-if (!$buildStatus) {
+if ($buildStatus -eq $false) {
     Write-Error "Failed build for '$buildTarget', Exiting..."; exit 1;
 }
 else {
